@@ -12,7 +12,10 @@ En lille sprogapp i stil med Duolingo til at lære klassisk arabisk (fusha), byg
 
 ## Kør appen
 
-Det hele er én fil: `index.html`. Åbn den i en browser – der skal ikke installeres noget.
+Åbn https://zahe0026.github.io/Learning-Arabic-App/ – der skal ikke installeres noget.
+
+Vil du køre den lokalt, så start en lille webserver i mappen, fx `npx serve .` eller `python -m http.server`,
+og åbn adressen den viser. (At dobbeltklikke på `index.html` virker i de fleste browsere, men ikke alle.)
 Skrifttyperne (Amiri og Rubik) hentes fra Google Fonts, så uden internet bruges en reserve-skrift.
 
 Fremgang gemmes i browserens `localStorage` (nøglen `fusha-v1`), dvs. kun på den enhed og i den browser, man bruger.
@@ -25,15 +28,25 @@ Fremgang gemmes i browserens `localStorage` (nøglen `fusha-v1`), dvs. kun på d
 
 ## Struktur i koden
 
-Alt indhold ligger i `index.html` i `<script>`-blokken:
+```
+index.html      Siden: topbjælke, forside, sti, lektionsskærm
+css/style.css   Design: farver, skrift, layout, mobil og mørk tilstand
+js/data.js      Indhold: ord, regler, huskeregler og øvelser for alle Dars
+js/app.js       Logik: forside, sti, regelark, lektioner, XP og fremgang
+```
 
-| Del | Hvad |
+`data.js` indlæses før `app.js`. Vil du rette indhold, er det næsten altid kun `data.js`, du skal ændre.
+
+| I `data.js` | Hvad |
 |---|---|
 | `W1` … `W22` | Ordlister: `[arabisk, translitteration, dansk]` |
 | `R1` … `R22`, `RE1` … `RE4` | Regelkort: `{h, p, ex, husk}` |
 | `DARS` | Hver Dars med titel, farve, regler, ord og lektioner |
 | `mc(...)`, `bd(...)`, `L(...)` | Hjælpere til multiple choice, sætningsbygning og regelkort |
+
+| I `app.js` | Hvad |
+|---|---|
 | `front()`, `home()` | Forsiden og stien |
 | `start()`, `show()`, `check()` | Lektionsmotoren |
 
-En ny Dars tilføjes med `DARS.push({...})` før linjen `const ORDER=`.
+En ny Dars tilføjes med `DARS.push({...})` i `data.js`, før linjen `const lab=`.
