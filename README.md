@@ -2,6 +2,8 @@
 
 En lille sprogapp i stil med Duolingo til at lære klassisk arabisk (fusha), bygget på *Arabisk bog 1*.
 
+**[Åbn appen → zahe0026.github.io/Learning-Arabic-App](https://zahe0026.github.io/Learning-Arabic-App/)**
+
 - 22 Dars fra bogen plus 4 ekstra afsnit fra undervisningen (kasus, pronomener, verbumsbøjning, spørgeord)
 - Regler forklaret på dansk med eksempler og huskeregler
 - Ordforråd med lyd (browserens indbyggede oplæsning, hvis der findes en arabisk stemme)
@@ -19,7 +21,7 @@ Fremgang gemmes i browserens `localStorage` (nøglen `fusha-v1`), dvs. kun på d
 
 1. Opret et repository på GitHub og push denne mappe.
 2. Gå til **Settings → Pages**, vælg branch `main` og mappen `/ (root)`.
-3. Appen ligger derefter på `https://<brugernavn>.github.io/<repo>/`.
+3. Appen ligger derefter på `https://<brugernavn>.github.io/<repo>/` – for dette repo: https://zahe0026.github.io/Learning-Arabic-App/
 
 ## Struktur i koden
 
