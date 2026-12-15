@@ -21,9 +21,9 @@ const say=t=>{try{const vs=speechSynthesis.getVoices();const v=vs.find(v=>/^ar/i
 const spk=t=>`<button class="spk" data-say="${esc(t)}" aria-label="Lyt">${IC.spk}</button>`;
 
 /* ---------- STATE ---------- */
-const KEY='fusha-v1';
+let KEY='fusha-v1';
 let P={done:{},xp:0,streak:0,last:'',miss:[]};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}Cloud.queue()};
 const load=d=>{try{const s=d&&d.P?d.P:JSON.parse(localStorage.getItem(KEY)||'null');if(s)P=Object.assign(P,s)}catch(e){}};
 
 /* ---------- HOME ---------- */
@@ -73,8 +73,8 @@ function front(){
   <p class="q">Når alle fire niveauer er gennemført, kan man ifølge bogens indledning – med Allahs vilje – forstå omkring 75 % af det, der står i Koranen.<br><small style="color:var(--mut)">Oversat af Gafar Rusiti</small></p></section>
   </div>`;
 }
-function showFront(){$('home').hidden=true;$('front').hidden=false;front();scrollTo(0,0)}
-function showPath(n){$('front').hidden=true;$('home').hidden=false;home();const u=n&&$('u'+n);if(u)u.scrollIntoView();else scrollTo(0,0)}
+function showFront(){$('admin').hidden=true;$('home').hidden=true;$('front').hidden=false;front();scrollTo(0,0)}
+function showPath(n){$('admin').hidden=true;$('front').hidden=true;$('home').hidden=false;home();const u=n&&$('u'+n);if(u)u.scrollIntoView();else scrollTo(0,0)}
 $('toFront').addEventListener('click',showFront);
 $('front').addEventListener('click',e=>{
   if(e.target.closest('#fGo')){const c=firstOpen();if(c<0){showPath();return}showPath();start(ORDER[c]);return}
@@ -115,12 +115,12 @@ function wordItems(l){
 /* ---------- LESSON ENGINE ---------- */
 let S=null;
 function start(l,items){
-  const q=(items||(l.items?l.items():wordItems(l))).map(x=>x.k==='mc'?Object.assign({},x,{opts:shuf(x.opts)}):x);
-  S={l,q,i:0,hearts:5,miss:0,base:q.length,review:!!items};
+  const q=(items||(l.items?l.items():wordItems(l))).map(x=>{x=Object.assign({},x);if(!x.lid&&l.id!=='rev')x.lid=l.id;if(x.k==='mc')x.opts=shuf(x.opts);return x});
+  S={l,q,i:0,hearts:5,miss:0,base:q.length,review:!!items,log:[],sent:false};
   $('lesson').classList.add('on');$('home').setAttribute('aria-hidden','true');show();
 }
 function startReview(){start({id:'rev',name:'Repetition'},shuf(P.miss).slice(0,12).map(s=>JSON.parse(s)))}
-function quit(){$('lesson').classList.remove('on');$('home').removeAttribute('aria-hidden');S=null;home()}
+function quit(){if(S&&!S.sent&&S.log.length)report(false,0);$('lesson').classList.remove('on');$('home').removeAttribute('aria-hidden');S=null;home()}
 $('quit').addEventListener('click',quit);
 
 function setFoot(mode,html,label,dis){const f=$('foot');f.className='foot'+(mode?' '+mode:'');$('fb').innerHTML=html||'';const g=$('go');g.textContent=label;g.disabled=!!dis;g.className='btn'+(mode==='bad'?' bad':mode==='ok'?' ok':'')}
@@ -162,12 +162,24 @@ $('stage').addEventListener('click',e=>{
       S.cur.left=S.cur.right=null}
   }
 });
+/* Registrering af svar til lærerens statistik (sendes kun, når man er logget ind) */
+const hashStr=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)};
+const lessonOf=it=>it.lid||(S.l&&S.l.id)||'?';
+function logAnswer(it,ok){
+  const prompt=it.k==='mc'?(it.ar||''):(it.src||''),ans=it.k==='mc'?it.a:it.a.join(' ');
+  S.log.push({key:hashStr(it.q+'|'+prompt+'|'+ans),label:(it.q+(prompt?' – '+prompt:'')).slice(0,300),lesson:lessonOf(it),ok:!!ok});
+}
+function report(completed,xp){
+  if(!S||S.sent)return;S.sent=true;
+  const c=S.log.filter(a=>a.ok).length;
+  Cloud.lesson({lesson:S.l.id,dars:S.l.d?S.l.d.n:null,correct:c,wrong:S.log.length-c,xp,completed},S.log);
+}
 function check(){
   const it=S.cur.it;let ok,shown;
   if(it.k==='mc'){ok=S.cur.sel===it.a;shown=it.a;
     document.querySelectorAll('.opt').forEach(b=>{const v=it.opts[+b.dataset.o];if(v===it.a)b.classList.add('good');else if(b.classList.contains('sel'))b.classList.add('wrong')})}
   else{ok=S.cur.ans.map(j=>S.cur.tiles[j]).join(' ')===it.a.join(' ');shown=it.full}
-  S.cur.checked=true;const c=Object.assign({},it);delete c.again;if(c.opts)c.opts=c.opts.slice().sort();const key=JSON.stringify(c);
+  S.cur.checked=true;logAnswer(it,ok);const c=Object.assign({},it);delete c.again;if(c.opts)c.opts=c.opts.slice().sort();const key=JSON.stringify(c);
   if(ok){P.miss=P.miss.filter(m=>m!==key);setFoot('ok',`<b>Rigtigt!</b>${it.why?`<p>${esc(it.why)}</p>`:''}`,'Fortsæt')}
   else{S.hearts--;S.miss++;$('hearts').textContent=S.hearts;if(!P.miss.includes(key))P.miss.push(key);if(P.miss.length>60)P.miss.shift();
     if(!it.again)S.q.push(Object.assign({},it,{again:1,opts:it.opts?shuf(it.opts):undefined}));
@@ -184,20 +196,21 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&S&&!$('go').disabled
 
 function fail(){$('prog').style.width='100%';
   $('stage').innerHTML=`<div class="endbox"><div class="ar" style="color:var(--cor)">لَا بَأْسَ</div><h2>Ingen hjerter tilbage</h2><p>„Lā baʾs" – det gør ikke noget. Prøv lektionen igen; fejlene ligger nu under Repetition.</p></div>`;
-  setFoot('','','Tilbage');S.hearts=1;S.i=S.q.length;S.failed=true}
+  setFoot('','','Tilbage');S.hearts=1;S.i=S.q.length;S.failed=true;report(false,0)}
 function finish(){
   if(S.failed){quit();return}
   if(S.l.id==='done'){quit();return}
   const perfect=!S.miss,gain=10+(perfect?5:0);P.xp+=gain;
   if(S.l.id!=='rev')P.done[S.l.id]=true;
   const t=today();if(P.last!==t){const y=new Date();y.setDate(y.getDate()-1);const ys=y.getFullYear()+'-'+String(y.getMonth()+1).padStart(2,'0')+'-'+String(y.getDate()).padStart(2,'0');P.streak=P.last===ys?P.streak+1:1;P.last=t}
-  save();$('prog').style.width='100%';
+  save();report(true,gain);$('prog').style.width='100%';
   $('stage').innerHTML=`<div class="endbox"><div class="ar">أَحْسَنْتَ</div><h2>${perfect?'Fejlfri lektion!':'Lektion gennemført'}</h2><p>„Aḥsanta" – godt gået.</p><div class="pills"><div class="pill">XP<b>+${gain}</b></div><div class="pill">Streak<b>${P.streak}</b></div><div class="pill">Fejl<b>${S.miss}</b></div></div></div>`;
   setFoot('','','Fortsæt');S.l={id:'done'};S.i=S.q.length-1;S.cur={it:{k:'learn'},checked:true};
 }
 
 /* ---------- BOOT ---------- */
-const boot=d=>{load(d);showFront()};
+const boot=d=>Cloud.boot(()=>{load(d);showFront()});
+$('userBtn').addEventListener('click',()=>Cloud.menu());
 window.claude?.hot?.snapshot?.(()=>({P}));
 try{speechSynthesis.getVoices()}catch(e){}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
